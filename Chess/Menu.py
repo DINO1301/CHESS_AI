@@ -19,8 +19,14 @@ BG = pygame.transform.scale(
 )
 
 
+_FONTS = {}
+
+
 def get_font(size):  # Returns Press-Start-2P in the desired size
-    return pygame.font.Font("Chess/assets/menu/font.ttf", size)
+    # cache lại font để không phải đọc lại file .ttf từ đĩa mỗi khung hình
+    if size not in _FONTS:
+        _FONTS[size] = pygame.font.Font("Chess/assets/menu/font.ttf", size)
+    return _FONTS[size]
 
 
 def play_menu():
@@ -67,13 +73,11 @@ def play_menu():
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if PLAY_BACK.checkForInput(PLAY_MOUSE_POS):
-                    main_menu()
+                    return ("main", None)
                 if PvE_BUTTON.checkForInput(PLAY_MOUSE_POS):
-                    AI = True
-                    ChessMain.play(AI)
+                    return ("game", True)
                 if PvP_BUTTON.checkForInput(PLAY_MOUSE_POS):
-                    AI = False
-                    ChessMain.play(AI)
+                    return ("game", False)
         pygame.display.update()
 
 
@@ -118,7 +122,7 @@ def guide_menu():
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if OPTIONS_BACK.checkForInput(OPTIONS_MOUSE_POS):
-                    main_menu()
+                    return "main"
 
         pygame.display.update()
 
@@ -237,9 +241,9 @@ def end_menu(end_text):
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if HOME_BUTTON.checkForInput(END_MOUSE_POS):
-                    main_menu()
+                    return "main"
                 if RESTART_BACK.checkForInput(END_MOUSE_POS):
-                    ChessMain.play(AI)
+                    return "game"
                 if QUIT_BUTTON.checkForInput(END_MOUSE_POS):
                     pygame.quit()
                     sys.exit()
@@ -293,11 +297,33 @@ def main_menu():
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if PLAY_BUTTON.checkForInput(MENU_MOUSE_POS):
-                    play_menu()
+                    return "play_menu"
                 if GUIDE_BUTTON.checkForInput(MENU_MOUSE_POS):
-                    guide_menu()
+                    return "guide"
                 if QUIT_BUTTON.checkForInput(MENU_MOUSE_POS):
                     pygame.quit()
                     sys.exit()
 
         pygame.display.update()
+
+
+def run():
+    """Vòng lặp điều phối duy nhất: các màn hình trả về trạng thái kế tiếp
+    thay vì gọi lồng nhau, nhờ đó quay lại / chơi lại không chồng thêm vòng lặp."""
+    global AI
+    state = "main"
+    end_text = None
+    while True:
+        if state == "main":
+            state = main_menu()
+        elif state == "play_menu":
+            state, AI = play_menu()
+        elif state == "guide":
+            state = guide_menu()
+        elif state == "game":
+            end_text = ChessMain.play(AI)
+            state = "main" if end_text is None else "end"
+        elif state == "end":
+            state = end_menu(end_text)
+        else:
+            state = "main"

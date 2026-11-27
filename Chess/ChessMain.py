@@ -1,10 +1,9 @@
 import sys
 import pygame
 import ChessEngine
-import Menu
 import AIEngine
 import Config
-import time
+import Button
 
 WIDTH = Config.Config.WIDTH
 HEIGHT = Config.Config.HEIGHT
@@ -21,6 +20,8 @@ khởi tạo một từ điển hình ảnh toàn cục. sẽ được gọi m�
 
 
 def loadImages():
+    if IMAGES:  # đã nạp rồi thì bỏ qua, tránh đọc lại ảnh từ đĩa mỗi ván
+        return
     pieces = ["wp", "wR", "wN", "wB", "wQ", "wK", "bp", "bR", "bN", "bB", "bQ", "bK"]
     for pi in pieces:
         # hàm pygame.transform.scale để scale lại tỉ lệ của hình ảnh sao cho khớp với ô vuông trong bàn cờ
@@ -43,6 +44,16 @@ def play(AI):
     clock = pygame.time.Clock()
     screen.fill(pygame.Color("white"))
     moveLogFont = pygame.font.SysFont("Arial", 20, False, False)
+    # nút BACK nằm trong bảng lịch sử nước đi (bên phải bàn cờ) để quay về menu
+    backFont = pygame.font.SysFont("Arial", 28, True, False)
+    backButton = Button.Button(
+        None,
+        (WIDTH + MOVE_LOG_W // 2, HEIGHT - 26),
+        "BACK",
+        backFont,
+        "White",
+        "Green",
+    )
     # khởi tạo một game state ban đầu
     gs = ChessEngine.GameState()
     validMoves = gs.getValidMoves()
@@ -56,6 +67,7 @@ def play(AI):
     playerOne = True  # nếu người chơi đang chơi màu trắng, biến này sẽ là true. Nếu AI đang chơi màu trắng, biến này là False
     playerTwo = AI
     while running:
+        mousePos = pygame.mouse.get_pos()
         humanTurn = (gs.whiteToMove and playerOne) or (
             not gs.whiteToMove and not playerTwo
         )
@@ -66,6 +78,9 @@ def play(AI):
                 sys.exit()
                 break
             elif e.type == pygame.MOUSEBUTTONDOWN:
+                if backButton.checkForInput(mousePos):  # bấm BACK -> về menu chính
+                    running = False
+                    return None
                 if not gameOver and humanTurn:
                     location = pygame.mouse.get_pos()  # trả về một cặp toạ độ x y
                     col = location[0] // SQ_SIZE
@@ -110,7 +125,7 @@ def play(AI):
                     gameOver = False
                 if e.key == pygame.K_m:
                     running = False
-                    Menu.main_menu()
+                    return None
         # AI move finder
         if not gameOver and not humanTurn:
             AImove = AIEngine.findBestMove(gs, validMoves)
@@ -127,6 +142,8 @@ def play(AI):
             animate = False
 
         drawGameState(screen, gs, validMoves, sqSelected, moveLogFont)
+        backButton.changeColor(mousePos)
+        backButton.update(screen)
 
         end_text = None
         if gs.checkMate:
@@ -148,11 +165,15 @@ def play(AI):
         pygame.display.flip()
 
         if gameOver:
-            start_time = time.time()
-            while True:
-                if time.time() - start_time > TIME_WHILE_END:
-                    break
-            Menu.end_menu(end_text)
+            # giữ nguyên màn hình kết thúc trong TIME_WHILE_END giây, không quay CPU liên tục
+            end_time = pygame.time.get_ticks() + int(TIME_WHILE_END * 1000)
+            while pygame.time.get_ticks() < end_time:
+                for e in pygame.event.get():
+                    if e.type == pygame.QUIT:
+                        pygame.quit()
+                        sys.exit()
+                clock.tick(60)
+            return end_text
 
 
 """
