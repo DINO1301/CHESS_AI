@@ -6,7 +6,7 @@ import chess.engine
 # ===== Stockfish =====
 # Đường dẫn tới engine Stockfish đi kèm dự án
 STOCKFISH_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stockfish", "stockfish.exe")
-STOCKFISH_TIME = 1.0  # thời gian Stockfish suy nghĩ cho mỗi nước đi (giây)
+STOCKFISH_TIME = 1  # thời gian Stockfish suy nghĩ cho mỗi nước đi (giây)
 
 _engine = None  # tiến trình Stockfish dùng chung, chỉ mở một lần
 
