@@ -62,7 +62,10 @@ class GameState():
 
         # nếu nước đi đó là nước thăng tốt
         if move.isPawnPromotion:
-            self.board[move.endRow][move.endCol] = move.pieceMoved[0] + 'Q'
+            promo = getattr(move, "promotionChoice", "Q") or "Q"
+            if promo not in ("Q", "R", "B", "N"):
+                promo = "Q"
+            self.board[move.endRow][move.endCol] = move.pieceMoved[0] + promo
         
         # nếu nước đi đó là một nước đi qua đường
         if move.isEnpassantMove:
@@ -449,7 +452,7 @@ class Move():
         self.pieceMoved = board[self.startRow][self.startCol]
         self.pieceCaptured = board[self.endRow][self.endCol]
         self.isPawnPromotion = (self.pieceMoved == 'wp' and self.endRow == 0) or (self.pieceMoved == 'bp' and self.endRow == 7)
-            
+        self.promotionChoice = 'Q'  # Q / R / B / N — người chơi hoặc AI chọn
 
         self.isEnpassantMove = isEnpassantMove
         if self.isEnpassantMove:

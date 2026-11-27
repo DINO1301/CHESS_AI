@@ -6,6 +6,7 @@ import pygame
 import Button
 import ChessMain
 import Config
+from Config import Theme
 
 pygame.init()
 
@@ -13,12 +14,10 @@ WIDTH = Config.Config.WIDTH + Config.Config.MOVE_LOG_W
 HEIGHT = Config.Config.HEIGHT
 SCREEN = pygame.display.set_mode((WIDTH, HEIGHT))
 
-AI = None
+AI = None  # False = PvP; "easy"|"medium"|"hard" = PvE
 
-pygame.display.set_caption("Menu")
+pygame.display.set_caption("Chess AI")
 
-# thư mục chứa file code này -> dùng để dựng đường dẫn tài nguyên,
-# nhờ đó chạy python từ bất kỳ thư mục nào cũng tìm thấy ảnh/font
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 BG = pygame.transform.scale(
@@ -26,12 +25,11 @@ BG = pygame.transform.scale(
     (WIDTH, HEIGHT),
 )
 
-
 _FONTS = {}
+_BG_CACHE = None
 
 
-def get_font(size):  # Returns Press-Start-2P in the desired size
-    # cache lại font để không phải đọc lại file .ttf từ đĩa mỗi khung hình
+def get_font(size):
     if size not in _FONTS:
         _FONTS[size] = pygame.font.Font(
             os.path.join(BASE_DIR, "assets", "menu", "font.ttf"), size
@@ -39,40 +37,98 @@ def get_font(size):  # Returns Press-Start-2P in the desired size
     return _FONTS[size]
 
 
+def _draw_backdrop():
+    global _BG_CACHE
+    SCREEN.blit(BG, (0, 0))
+    if _BG_CACHE is None:
+        overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        for y in range(HEIGHT):
+            t = y / max(HEIGHT - 1, 1)
+            r = int(Theme.BG_TOP[0] * (1 - t) + Theme.BG_BOTTOM[0] * t)
+            g = int(Theme.BG_TOP[1] * (1 - t) + Theme.BG_BOTTOM[1] * t)
+            b = int(Theme.BG_TOP[2] * (1 - t) + Theme.BG_BOTTOM[2] * t)
+            pygame.draw.line(overlay, (r, g, b, 175), (0, y), (WIDTH, y))
+        _BG_CACHE = overlay
+    SCREEN.blit(_BG_CACHE, (0, 0))
+
+
+def _draw_title(text, y_ratio=0.14, size=88):
+    font = get_font(size)
+    shadow = font.render(text, True, Theme.TITLE_SHADOW)
+    label = font.render(text, True, Theme.TITLE)
+    rect = label.get_rect(center=(WIDTH * 0.5, HEIGHT * y_ratio))
+    SCREEN.blit(shadow, rect.move(3, 3))
+    SCREEN.blit(label, rect)
+    line_w = min(220, rect.width)
+    cx, cy = rect.centerx, rect.bottom + 10
+    pygame.draw.line(
+        SCREEN,
+        pygame.Color(Theme.ACCENT),
+        (cx - line_w // 2, cy),
+        (cx + line_w // 2, cy),
+        3,
+    )
+
+
+def _draw_subtitle(text, y_ratio=0.22, size=18):
+    label = get_font(size).render(text, True, Theme.TEXT_MUTED)
+    SCREEN.blit(label, label.get_rect(center=(WIDTH * 0.5, HEIGHT * y_ratio)))
+
+
+def _menu_button(pos, text, danger=False, font_size=42, min_width=280):
+    if danger:
+        return Button.Button(
+            None,
+            pos,
+            text,
+            get_font(font_size),
+            Theme.BTN_TEXT,
+            Theme.BTN_TEXT_HOVER,
+            bg_color=Theme.BTN_DANGER,
+            hover_bg_color=Theme.BTN_DANGER_HOVER,
+            min_width=min_width,
+        )
+    return Button.Button(
+        None,
+        pos,
+        text,
+        get_font(font_size),
+        Theme.BTN_TEXT,
+        Theme.BTN_TEXT_HOVER,
+        bg_color=Theme.BTN_BG,
+        hover_bg_color=Theme.BTN_BG_HOVER,
+        min_width=min_width,
+    )
+
+
+def _draw_card(center_y, height_ratio=0.55):
+    rounded = pygame.Surface(
+        (int(WIDTH * 0.55), int(HEIGHT * height_ratio)), pygame.SRCALPHA
+    )
+    pygame.draw.rect(rounded, (18, 36, 40, 160), rounded.get_rect(), border_radius=20)
+    rect = rounded.get_rect(center=(WIDTH // 2, int(HEIGHT * center_y)))
+    SCREEN.blit(rounded, rect)
+    return rect
+
+
 def play_menu():
     while True:
         PLAY_MOUSE_POS = pygame.mouse.get_pos()
+        _draw_backdrop()
+        _draw_title("PLAY", 0.12, 72)
+        _draw_subtitle("Choose a mode", 0.22)
 
-        SCREEN.fill("black")
-        SCREEN.blit(BG, (0, 0))
-        # PLAY_TEXT = get_font(45).render("This is the PLAY screen.", True, "White")
-        # PLAY_RECT = PLAY_TEXT.get_rect(center=(640, 260))
-        # SCREEN.blit(PLAY_TEXT, PLAY_RECT)
+        PvP_BUTTON = _menu_button((WIDTH * 0.5, HEIGHT * 0.38), "PvP")
+        PvE_BUTTON = _menu_button((WIDTH * 0.5, HEIGHT * 0.52), "PvE")
+        PLAY_BACK = _menu_button(
+            (WIDTH * 0.5, HEIGHT * 0.72), "BACK", font_size=36, min_width=220
+        )
 
-        PLAY_BACK = Button.Button(
-            image=None,
-            pos=(WIDTH * 0.5, HEIGHT * 0.75),
-            text_input="BACK",
-            font=get_font(75),
-            base_color="White",
-            hovering_color="Green",
-        )
-        PvP_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/PvP.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.25),
-            text_input="PvP",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="Blue",
-        )
-        PvE_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/PvE.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.5),
-            text_input="PvE",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="Yellow",
-        )
+        hint_pvp = get_font(14).render("Player vs Player", True, Theme.TEXT_MUTED)
+        hint_pve = get_font(14).render("Player vs AI", True, Theme.TEXT_MUTED)
+        SCREEN.blit(hint_pvp, hint_pvp.get_rect(center=(WIDTH * 0.5, HEIGHT * 0.43)))
+        SCREEN.blit(hint_pve, hint_pve.get_rect(center=(WIDTH * 0.5, HEIGHT * 0.57)))
+
         for button in [PLAY_BACK, PvP_BUTTON, PvE_BUTTON]:
             button.changeColor(PLAY_MOUSE_POS)
             button.update(SCREEN)
@@ -85,46 +141,81 @@ def play_menu():
                 if PLAY_BACK.checkForInput(PLAY_MOUSE_POS):
                     return ("main", None)
                 if PvE_BUTTON.checkForInput(PLAY_MOUSE_POS):
-                    return ("game", True)
+                    return ("difficulty", True)
                 if PvP_BUTTON.checkForInput(PLAY_MOUSE_POS):
                     return ("game", False)
+        pygame.display.update()
+
+
+def difficulty_menu():
+    """Chọn độ khó AI — trả về ('game', 'easy'|'medium'|'hard') hoặc quay lại play_menu."""
+    while True:
+        mouse = pygame.mouse.get_pos()
+        _draw_backdrop()
+        _draw_title("AI LEVEL", 0.12, 56)
+        _draw_subtitle("Pick difficulty", 0.22)
+
+        EASY = _menu_button((WIDTH * 0.5, HEIGHT * 0.34), "EASY", font_size=36)
+        MEDIUM = _menu_button((WIDTH * 0.5, HEIGHT * 0.48), "MEDIUM", font_size=36)
+        HARD = _menu_button((WIDTH * 0.5, HEIGHT * 0.62), "HARD", font_size=36)
+        BACK = _menu_button(
+            (WIDTH * 0.5, HEIGHT * 0.78), "BACK", font_size=32, min_width=220
+        )
+
+        hints = [
+            (0.39, "Fast & weaker"),
+            (0.53, "Balanced"),
+            (0.67, "Strong Stockfish"),
+        ]
+        for y, text in hints:
+            h = get_font(12).render(text, True, Theme.TEXT_MUTED)
+            SCREEN.blit(h, h.get_rect(center=(WIDTH * 0.5, HEIGHT * y)))
+
+        for button in [EASY, MEDIUM, HARD, BACK]:
+            button.changeColor(mouse)
+            button.update(SCREEN)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                if BACK.checkForInput(mouse):
+                    return ("play_menu", None)
+                if EASY.checkForInput(mouse):
+                    return ("game", "easy")
+                if MEDIUM.checkForInput(mouse):
+                    return ("game", "medium")
+                if HARD.checkForInput(mouse):
+                    return ("game", "hard")
         pygame.display.update()
 
 
 def guide_menu():
     while True:
         OPTIONS_MOUSE_POS = pygame.mouse.get_pos()
+        _draw_backdrop()
+        _draw_title("GUIDE", 0.10, 64)
 
-        SCREEN.fill("black")
-        SCREEN.blit(BG, (0, 0))
+        card_rect = _draw_card(0.48, 0.58)
+        lines = [
+            ("UNDO", "Button or Z"),
+            ("PAUSE", "Button / P / Esc"),
+            ("RESET", "Press R"),
+            ("DRAG", "Drag pieces to move"),
+            ("CLICK", "Or click twice"),
+        ]
+        start_y = card_rect.top + 36
+        for i, (key, desc) in enumerate(lines):
+            y = start_y + i * 52
+            key_surf = get_font(20).render(key, True, Theme.TITLE)
+            desc_surf = get_font(14).render(desc, True, Theme.TEXT)
+            SCREEN.blit(key_surf, key_surf.get_rect(midleft=(card_rect.left + 40, y)))
+            SCREEN.blit(desc_surf, desc_surf.get_rect(midleft=(card_rect.left + 180, y)))
 
-        GUIDE_BG = pygame.image.load(
-            os.path.join(BASE_DIR, "assets", "menu", "Guide Rect.png")
+        OPTIONS_BACK = _menu_button(
+            (WIDTH / 2, HEIGHT * 0.86), "BACK", font_size=36, min_width=220
         )
-        GUIDE_BG_RECT = GUIDE_BG.get_rect(center=(WIDTH / 2, HEIGHT * 0.45))
-        SCREEN.blit(GUIDE_BG, GUIDE_BG_RECT)
-
-        GUIDE1_TEXT = get_font(60).render("Z : Undo", True, "WHITE")
-        GUIDE1_RECT = GUIDE1_TEXT.get_rect(center=(WIDTH / 2, HEIGHT * 0.3))
-        SCREEN.blit(GUIDE1_TEXT, GUIDE1_RECT)
-
-        GUIDE2_TEXT = get_font(60).render("R : Reset", True, "WHITE")
-        GUIDE2_RECT = GUIDE2_TEXT.get_rect(center=(WIDTH / 2, HEIGHT * 0.45))
-        SCREEN.blit(GUIDE2_TEXT, GUIDE2_RECT)
-
-        GUILD3_TEXT = get_font(60).render("M : Menu", True, "WHITE")
-        GUIDE3_RECT = GUILD3_TEXT.get_rect(center=(WIDTH / 2, HEIGHT * 0.6))
-        SCREEN.blit(GUILD3_TEXT, GUIDE3_RECT)
-
-        OPTIONS_BACK = Button.Button(
-            image=None,
-            pos=(WIDTH / 2, HEIGHT * 0.8),
-            text_input="BACK",
-            font=get_font(75),
-            base_color="White",
-            hovering_color="Green",
-        )
-
         OPTIONS_BACK.changeColor(OPTIONS_MOUSE_POS)
         OPTIONS_BACK.update(SCREEN)
 
@@ -140,47 +231,16 @@ def guide_menu():
 
 
 def pause_menu():
+    """Trả về: resume | restart | home | quit"""
     while True:
         PAUSE_MOUSE_POS = pygame.mouse.get_pos()
+        _draw_backdrop()
+        _draw_title("PAUSE", 0.12, 72)
 
-        SCREEN.fill("black")
-        SCREEN.blit(BG, (0, 0))
-
-        HOME_BUTTON = Button.Button(
-            image=None,
-            pos=(WIDTH / 2, HEIGHT * 0.2),
-            text_input="HOME",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="GREEN",
-        )
-
-        RESUME_BUTTON = Button.Button(
-            image=None,
-            pos=(WIDTH / 2, HEIGHT * 0.4),
-            text_input="RESUME",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="White",
-        )
-
-        RESTART_BACK = Button.Button(
-            image=None,
-            pos=(WIDTH / 2, HEIGHT * 0.6),
-            text_input="RESTART",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="White",
-        )
-
-        QUIT_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/Quit Rect.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.8),
-            text_input="QUIT",
-            font=get_font(75),
-            base_color="WHITE",
-            hovering_color="RED",
-        )
+        RESUME_BUTTON = _menu_button((WIDTH / 2, HEIGHT * 0.32), "RESUME")
+        RESTART_BACK = _menu_button((WIDTH / 2, HEIGHT * 0.46), "RESTART")
+        HOME_BUTTON = _menu_button((WIDTH / 2, HEIGHT * 0.60), "HOME")
+        QUIT_BUTTON = _menu_button((WIDTH * 0.5, HEIGHT * 0.76), "QUIT", danger=True)
 
         for button in [RESUME_BUTTON, RESTART_BACK, HOME_BUTTON, QUIT_BUTTON]:
             button.changeColor(PAUSE_MOUSE_POS)
@@ -190,17 +250,20 @@ def pause_menu():
             if event.type == pygame.QUIT:
                 pygame.quit()
                 sys.exit()
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_p,
+                pygame.K_ESCAPE,
+            ):
+                return "resume"
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if RESUME_BUTTON.checkForInput(PAUSE_MOUSE_POS):
-                    continue
+                    return "resume"
                 if RESTART_BACK.checkForInput(PAUSE_MOUSE_POS):
-                    continue
+                    return "restart"
                 if HOME_BUTTON.checkForInput(PAUSE_MOUSE_POS):
-                    AI = None
-                    main_menu()
+                    return "home"
                 if QUIT_BUTTON.checkForInput(PAUSE_MOUSE_POS):
-                    pygame.quit()
-                    sys.exit()
+                    return "quit"
 
         pygame.display.update()
 
@@ -208,39 +271,16 @@ def pause_menu():
 def end_menu(end_text):
     while True:
         END_MOUSE_POS = pygame.mouse.get_pos()
+        _draw_backdrop()
+        _draw_title("RESULT", 0.12, 64)
 
-        SCREEN.fill("black")
-        SCREEN.blit(BG, (0, 0))
+        result = get_font(36).render(end_text, True, Theme.TEXT)
+        SCREEN.blit(result, result.get_rect(center=(WIDTH / 2, HEIGHT * 0.28)))
 
-        END_TEXT = get_font(75).render(end_text, True, "WHITE")
-        END_RECT = END_TEXT.get_rect(center=(WIDTH / 2, HEIGHT * 0.3))
-        SCREEN.blit(END_TEXT, END_RECT)
-
-        HOME_BUTTON = Button.Button(
-            image=None,
-            pos=(WIDTH / 2, HEIGHT * 0.45),
-            text_input="HOME",
-            font=get_font(45),
-            base_color="#d7fcd4",
-            hovering_color="GREEN",
-        )
-
-        RESTART_BACK = Button.Button(
-            image=None,
-            pos=(WIDTH / 2, HEIGHT * 0.6),
-            text_input="RESTART",
-            font=get_font(45),
-            base_color="#d7fcd4",
-            hovering_color="White",
-        )
-
-        QUIT_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/Quit Rect.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.75),
-            text_input="QUIT",
-            font=get_font(45),
-            base_color="#d7fcd4",
-            hovering_color="RED",
+        HOME_BUTTON = _menu_button((WIDTH / 2, HEIGHT * 0.45), "HOME", font_size=36)
+        RESTART_BACK = _menu_button((WIDTH / 2, HEIGHT * 0.58), "RESTART", font_size=36)
+        QUIT_BUTTON = _menu_button(
+            (WIDTH * 0.5, HEIGHT * 0.72), "QUIT", danger=True, font_size=36
         )
 
         for button in [HOME_BUTTON, RESTART_BACK, QUIT_BUTTON]:
@@ -265,39 +305,14 @@ def end_menu(end_text):
 
 def main_menu():
     while True:
-        SCREEN.blit(BG, (0, 0))
-
+        _draw_backdrop()
         MENU_MOUSE_POS = pygame.mouse.get_pos()
 
-        MENU_TEXT = get_font(100).render("CHESS", True, "#b68f40")
-        MENU_RECT = MENU_TEXT.get_rect(center=(WIDTH * 0.5, HEIGHT * 0.15))
+        _draw_title("CHESS", 0.16, 96)
 
-        PLAY_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/Play Rect.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.4),
-            text_input="PLAY",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="White",
-        )
-        GUIDE_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/Options Rect.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.6),
-            text_input="GUIDE",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="White",
-        )
-        QUIT_BUTTON = Button.Button(
-            image=None,  # image=pygame.image.load("Chess/assets/menu/Quit Rect.png"),
-            pos=(WIDTH * 0.5, HEIGHT * 0.8),
-            text_input="QUIT",
-            font=get_font(75),
-            base_color="#d7fcd4",
-            hovering_color="RED",
-        )
-
-        SCREEN.blit(MENU_TEXT, MENU_RECT)
+        PLAY_BUTTON = _menu_button((WIDTH * 0.5, HEIGHT * 0.42), "PLAY")
+        GUIDE_BUTTON = _menu_button((WIDTH * 0.5, HEIGHT * 0.58), "GUIDE")
+        QUIT_BUTTON = _menu_button((WIDTH * 0.5, HEIGHT * 0.74), "QUIT", danger=True)
 
         for button in [PLAY_BUTTON, GUIDE_BUTTON, QUIT_BUTTON]:
             button.changeColor(MENU_MOUSE_POS)
@@ -320,8 +335,6 @@ def main_menu():
 
 
 def run():
-    """Vòng lặp điều phối duy nhất: các màn hình trả về trạng thái kế tiếp
-    thay vì gọi lồng nhau, nhờ đó quay lại / chơi lại không chồng thêm vòng lặp."""
     global AI
     state = "main"
     end_text = None
@@ -330,6 +343,8 @@ def run():
             state = main_menu()
         elif state == "play_menu":
             state, AI = play_menu()
+        elif state == "difficulty":
+            state, AI = difficulty_menu()
         elif state == "guide":
             state = guide_menu()
         elif state == "game":
