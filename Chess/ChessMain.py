@@ -1,9 +1,13 @@
+import os
 import sys
 import pygame
 import ChessEngine
 import AIEngine
 import Config
 import Button
+
+# thư mục chứa file code này -> dựng đường dẫn tài nguyên không phụ thuộc thư mục chạy
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 WIDTH = Config.Config.WIDTH
 HEIGHT = Config.Config.HEIGHT
@@ -26,7 +30,9 @@ def loadImages():
     for pi in pieces:
         # hàm pygame.transform.scale để scale lại tỉ lệ của hình ảnh sao cho khớp với ô vuông trong bàn cờ
         IMAGES[pi] = pygame.transform.scale(
-            pygame.image.load("Chess/assets/images/" + pi + ".png"),
+            pygame.image.load(
+                os.path.join(BASE_DIR, "assets", "images", pi + ".png")
+            ),
             (SQ_SIZE, SQ_SIZE),
         )
     # giờ chúng ta có thể dẫn tới hình ảnh bằng cách gọi : "IMAGES['wp']"

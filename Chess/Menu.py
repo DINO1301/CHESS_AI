@@ -1,4 +1,8 @@
-import pygame, sys
+import os
+import sys
+
+import pygame
+
 import Button
 import ChessMain
 import Config
@@ -13,8 +17,12 @@ AI = None
 
 pygame.display.set_caption("Menu")
 
+# thư mục chứa file code này -> dùng để dựng đường dẫn tài nguyên,
+# nhờ đó chạy python từ bất kỳ thư mục nào cũng tìm thấy ảnh/font
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 BG = pygame.transform.scale(
-    pygame.image.load("Chess/assets/menu/Background.png"),
+    pygame.image.load(os.path.join(BASE_DIR, "assets", "menu", "Background.png")),
     (WIDTH, HEIGHT),
 )
 
@@ -25,7 +33,9 @@ _FONTS = {}
 def get_font(size):  # Returns Press-Start-2P in the desired size
     # cache lại font để không phải đọc lại file .ttf từ đĩa mỗi khung hình
     if size not in _FONTS:
-        _FONTS[size] = pygame.font.Font("Chess/assets/menu/font.ttf", size)
+        _FONTS[size] = pygame.font.Font(
+            os.path.join(BASE_DIR, "assets", "menu", "font.ttf"), size
+        )
     return _FONTS[size]
 
 
@@ -88,7 +98,9 @@ def guide_menu():
         SCREEN.fill("black")
         SCREEN.blit(BG, (0, 0))
 
-        GUIDE_BG = pygame.image.load("Chess/assets/menu/Guide Rect.png")
+        GUIDE_BG = pygame.image.load(
+            os.path.join(BASE_DIR, "assets", "menu", "Guide Rect.png")
+        )
         GUIDE_BG_RECT = GUIDE_BG.get_rect(center=(WIDTH / 2, HEIGHT * 0.45))
         SCREEN.blit(GUIDE_BG, GUIDE_BG_RECT)
 
