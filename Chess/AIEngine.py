@@ -96,7 +96,10 @@ def boardToFEN(gs):
         r, c = gs.enpassantPossilbe
         enPassant = chr(ord("a") + c) + str(8 - r)
 
-    return "{} {} {} {} 0 1".format("/".join(rows), activeColor, castling, enPassant)
+    fullmove = 1 + len(gs.moveLog) // 2
+    return "{} {} {} {} {} {}".format(
+        "/".join(rows), activeColor, castling, enPassant, gs.halfmoveClock, fullmove
+    )
 
 
 def findBestMove(gs, validMoves):

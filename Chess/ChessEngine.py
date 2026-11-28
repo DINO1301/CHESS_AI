@@ -48,6 +48,14 @@ class GameState():
         self.castleRightLog = [CastleRight(self.currentCastlingRight.wks,self.currentCastlingRight.bks,
                                            self.currentCastlingRight.wqs,self.currentCastlingRight.bqs)]
 
+        # luật hòa: đồng hồ 50 nước và lịch sử thế cờ (phục vụ lặp lại 3 lần)
+        self.halfmoveClock = 0
+        self.halfmoveClockLog = [0]
+        self.positionLog = [self._positionKey()]
+        self.drawByFiftyMove = False
+        self.drawByRepetition = False
+        self.drawByMaterial = False
+
     def makeMove(self, move):
         self.board[move.startRow][move.startCol] = "--"
         self.board[move.endRow][move.endCol] = move.pieceMoved
@@ -94,6 +102,14 @@ class GameState():
         self.castleRightLog.append(CastleRight(self.currentCastlingRight.wks,self.currentCastlingRight.bks,
                                            self.currentCastlingRight.wqs,self.currentCastlingRight.bqs))
 
+        # cập nhật luật hòa: đồng hồ 50 nước + lịch sử thế cờ
+        if move.pieceMoved[1] == 'p' or move.pieceCaptured != '--':
+            self.halfmoveClock = 0
+        else:
+            self.halfmoveClock += 1
+        self.halfmoveClockLog.append(self.halfmoveClock)
+        self.positionLog.append(self._positionKey())
+
 
     """
     hoàn tác lại nước đi
@@ -133,6 +149,15 @@ class GameState():
                     self.board[move.endRow][move.endCol-2] = self.board[move.endRow][move.endCol +1] # di chuyển quân xe
                     self.board[move.endRow][move.endCol+1] = '--' # xoá con xe cũ
             
+            # hoàn tác luật hòa
+            self.halfmoveClockLog.pop()
+            self.halfmoveClock = self.halfmoveClockLog[-1]
+            if len(self.positionLog) > 1:
+                self.positionLog.pop()
+            self.drawByFiftyMove = False
+            self.drawByRepetition = False
+            self.drawByMaterial = False
+
             self.checkMate = False
             self.staleMate = False
 
@@ -213,6 +238,22 @@ class GameState():
 
         self.enpassantPossilbe = tempEnpassant
         self.currentCastlingRight = tempCastleRight
+
+        # luật hòa: 50 nước, lặp lại thế cờ 3 lần, không đủ quân chiếu bí
+        self.drawByFiftyMove = self.halfmoveClock >= 100
+        self.drawByRepetition = self.positionLog.count(self._positionKey()) >= 3
+        self.drawByMaterial = self._insufficientMaterial()
+
+        # gán hậu tố "+"/"#" cho nước đi vừa thực hiện (phục vụ hiển thị log)
+        if self.moveLog:
+            lastMove = self.moveLog[-1]
+            if self.checkMate:
+                lastMove.notationSuffix = "#"
+            elif self.inCheck():
+                lastMove.notationSuffix = "+"
+            else:
+                lastMove.notationSuffix = ""
+
         return moves
     
     # hàm này kiểm tra xem vua của người chơi có đang bị chiếu không
@@ -286,6 +327,47 @@ class GameState():
 
         return False
 
+
+    # ---- các hàm hỗ trợ luật hòa ----
+    def _positionKey(self):
+        # khoá nhận dạng thế cờ: bàn cờ + bên đi + quyền nhập thành + ô en passant
+        cr = self.currentCastlingRight
+        return (
+            tuple(tuple(row) for row in self.board),
+            self.whiteToMove,
+            (cr.wks, cr.bks, cr.wqs, cr.bqs),
+            self.enpassantPossilbe,
+        )
+
+    def _insufficientMaterial(self):
+        # True nếu không bên nào đủ quân để chiếu bí (K vs K, K+1 quân nhẹ vs K,
+        # hoặc K+Tượng vs K+Tượng cùng màu ô)
+        minors = {'w': [], 'b': []}
+        for r in range(8):
+            for c in range(8):
+                piece = self.board[r][c]
+                if piece == '--' or piece[1] == 'K':
+                    continue
+                if piece[1] in ('p', 'R', 'Q'):
+                    return False
+                minors[piece[0]].append((piece[1], (r + c) % 2))
+        w, b = minors['w'], minors['b']
+        if len(w) + len(b) <= 1:
+            return True
+        if (len(w) == 1 and len(b) == 1 and w[0][0] == 'B' and b[0][0] == 'B'
+                and w[0][1] == b[0][1]):
+            return True
+        return False
+
+    def getDrawReason(self):
+        # trả về lý do hòa hoặc None
+        if self.drawByFiftyMove:
+            return "50-move rule"
+        if self.drawByRepetition:
+            return "threefold repetition"
+        if self.drawByMaterial:
+            return "insufficient material"
+        return None
 
     """
     các nước đi không cần xem xét
@@ -461,6 +543,7 @@ class Move():
         self.isCastleMove = isCastleMove    
 
         self.isCapture = self.pieceCaptured != '--'
+        self.notationSuffix = ""  # hậu tố "+"/"#" được gán sau khi thực hiện nước đi
         self. moveID = self.startRow * 1000 + self.startCol * 100 + self.endRow * 10 + self.endCol
 
     def __eq__(self, other):
@@ -478,17 +561,21 @@ class Move():
     def __str__(self):
         # castle move
         if self.isCastleMove:
-            return "O-O" if self.endCol == 6 else "O-O-O"
-        
+            return ("O-O" if self.endCol == 6 else "O-O-O") + self.notationSuffix
+
         endSquare = self.getRankFile(self.endRow, self.endCol)
 
         if self.pieceMoved[1] == 'p':
             if self.isCapture:
-                return self.colsToFiles[self.startCol] + "x" + endSquare
+                moveString = self.colsToFiles[self.startCol] + "x" + endSquare
             else:
-                return 'p' + endSquare    
-       
-        moveString = self.pieceMoved[1]
-        if self.isCapture:
-            moveString += 'x'
-        return moveString + endSquare
+                moveString = endSquare
+            if self.isPawnPromotion:
+                moveString += "=" + (getattr(self, "promotionChoice", "Q") or "Q")
+        else:
+            moveString = self.pieceMoved[1]
+            if self.isCapture:
+                moveString += 'x'
+            moveString += endSquare
+
+        return moveString + self.notationSuffix

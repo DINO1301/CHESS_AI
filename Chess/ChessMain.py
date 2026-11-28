@@ -395,6 +395,10 @@ def play(ai_setting):
             gameOver = True
             running = False
             end_text = "Draw!"
+        elif gs.getDrawReason():
+            gameOver = True
+            running = False
+            end_text = "Draw: " + gs.getDrawReason()
 
         clock.tick(MAX_FPS)
         pygame.display.flip()
@@ -455,7 +459,7 @@ def highlightSquares(screen, gs, validMoves, sqSelected):
 
 
 def drawCheckBanner(screen, gs, font):
-    if gs.checkMate or gs.staleMate:
+    if gs.checkMate or gs.staleMate or gs.getDrawReason():
         return
     if not gs.inCheck():
         return
@@ -528,6 +532,9 @@ def drawMoveLog(screen, gs, font, titleFont, smallFont):
         turn_color = Theme.CHECK_BANNER
     elif gs.staleMate:
         turn_label = "Stalemate"
+        turn_color = Theme.TEXT_MUTED
+    elif gs.getDrawReason():
+        turn_label = "Draw: " + gs.getDrawReason()
         turn_color = Theme.TEXT_MUTED
     elif gs.inCheck():
         turn_label = "CHECK! — " + ("White" if gs.whiteToMove else "Black")
@@ -615,13 +622,3 @@ def animateMove(
         pygame.display.flip()
         clock.tick(60)
 
-
-def drawText(screen, text):
-    font = pygame.font.SysFont("Segoe UI", 32, True, False)
-    textObject = font.render(text, True, pygame.Color("Black"))
-    textLocation = pygame.Rect(0, 0, WIDTH, HEIGHT).move(
-        WIDTH / 2 - textObject.get_width() / 2, HEIGHT / 2 - textObject.get_height() / 2
-    )
-    screen.blit(textObject, textLocation)
-    textObject = font.render(text, True, pygame.Color("White"))
-    screen.blit(textObject, textLocation.move(2, 2))
